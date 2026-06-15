@@ -91,8 +91,8 @@ tests/
 
 ## Configuration
 
-Everything is env-tunable (see [`.env.example`](.env.example) and
-[`config.py`](ingestor/config.py)). Defaults work out of the box. Key ones:
+Everything is env-tunable via Docker Compose environment variables and
+[`config.py`](ingestor/config.py). Defaults work out of the box. Key ones:
 `SYMBOLS`, `POLL_INTERVAL_SECONDS` (2s), `BOOTSTRAP_LOOKBACK_SECONDS` (60s),
 `SLA_SECONDS` (1200 = 20 min), `BINANCE_BASE_URL`.
 
