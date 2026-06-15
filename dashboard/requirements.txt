@@ -1,0 +1,5 @@
+streamlit==1.40.2
+streamlit-autorefresh==1.0.1   # tiny helper: live re-run every N seconds
+clickhouse-connect==0.8.15
+pandas==2.2.3
+plotly==5.24.1                 # interactive (pan/zoom) time-series charts

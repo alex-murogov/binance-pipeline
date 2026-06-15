@@ -1,0 +1,68 @@
+# Self-contained pipeline + OLAP engine + dashboard:
+#   docker compose up        -> dashboard at http://localhost:8501
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    container_name: binance_clickhouse
+    environment:
+      # Without this the image disables network access for the 'default' user
+      # and every client gets AUTHENTICATION_FAILED. Password left empty on
+      # purpose — local demo. Add CLICKHOUSE_PASSWORD (in all three services)
+      # to require auth.
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      - "8123:8123"   # HTTP interface
+      - "9000:9000"   # native protocol
+    ulimits:          # ClickHouse wants a high fd limit
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      # Server-side batching of small inserts (async_insert).
+      - ./clickhouse/users.d/async-inserts.xml:/etc/clickhouse-server/users.d/async-inserts.xml:ro
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ingestor:
+    build: ./ingestor
+    container_name: binance_ingestor
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    restart: unless-stopped   # our "orchestration": supervise + auto-restart
+    environment:
+      SYMBOLS: "BTCUSDT,ETHUSDT"
+      BINANCE_BASE_URL: "https://data-api.binance.vision"
+      POLL_INTERVAL_SECONDS: "2"
+      BOOTSTRAP_LOOKBACK_SECONDS: "60"
+      SLA_SECONDS: "1200"
+      CLICKHOUSE_HOST: "clickhouse"
+      CLICKHOUSE_PORT: "8123"
+    volumes:
+      # The pipeline owns its schema and applies it idempotently on startup.
+      - ./clickhouse/schema.sql:/app/schema.sql:ro
+
+  dashboard:
+    build: ./dashboard
+    container_name: binance_dashboard
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      SLA_SECONDS: "1200"
+      DASHBOARD_WINDOW: "1 HOUR"
+      CLICKHOUSE_HOST: "clickhouse"
+      CLICKHOUSE_PORT: "8123"
+    volumes:
+      # Live-edit the dashboard without rebuilding.
+      - ./dashboard:/app
+
+volumes:
+  clickhouse_data:
